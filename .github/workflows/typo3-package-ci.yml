@@ -13,6 +13,10 @@ on:
       phpstan-level:
         type: string
         default: '5'
+      composer-vcs-repos:
+        description: 'Space-separated PUBLIC github URLs for ppl/* sibling deps to register as Composer VCS repos (e.g. https://github.com/pliou/ppl_deepl_v3_requests). No auth (public).'
+        type: string
+        default: ''
     secrets:
       COMPOSER_AUTH:
         description: 'OPTIONAL — only if the extension requires a private ppl/* TYPO3 package (github-oauth).'
@@ -49,6 +53,10 @@ jobs:
           composer config --no-plugins allow-plugins.typo3/cms-composer-installers true
           composer config --no-plugins allow-plugins.typo3/class-alias-loader true
           composer config --no-plugins allow-plugins.php-http/discovery true
+          # register public ppl/* sibling deps as VCS repos (if the caller declared any)
+          for url in ${{ inputs.composer-vcs-repos }}; do
+            [ -n "$url" ] && composer config "repositories.$(basename "$url")" vcs "$url"
+          done
           composer install --no-interaction --no-progress --prefer-dist --no-scripts || \
             composer update --no-interaction --no-progress --prefer-dist --no-scripts
           composer require --dev --no-interaction --no-progress --no-scripts \
