@@ -1,0 +1,87 @@
+name: PPL TYPO3 Package CI (reusable)
+
+# Reusable QA gate for one PPL TYPO3 CMS extension repo. TYPO3 core is public on Packagist, so this
+# needs NO private auth (unlike Magento). Gates: php -l, TYPO3-CGL (php-cs-fixer), PHPStan (typo3-aware).
+# Called per active LTS branch (12.4/13.4/14.3) — see templates/typo3-package-caller.yml.
+
+on:
+  workflow_call:
+    inputs:
+      php-version:
+        type: string
+        default: '8.3'
+      phpstan-level:
+        type: string
+        default: '5'
+    secrets:
+      COMPOSER_AUTH:
+        description: 'OPTIONAL — only if the extension requires a private ppl/* TYPO3 package (github-oauth).'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: QA (php-l · TYPO3-CGL · phpstan)
+    runs-on: ubuntu-latest
+    env:
+      COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+    steps:
+      - name: Checkout extension
+        uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ inputs.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ inputs.php-version }}
+          coverage: none
+          tools: composer:v2
+
+      - name: PHP syntax check (php -l)
+        run: |
+          find . -name '*.php' -not -path './vendor/*' -not -path './.Build/*' -print0 \
+            | xargs -0 -P4 -n1 php -l -d display_errors=0 > /dev/null
+
+      - name: Install deps + QA tools (TYPO3 core is public — no auth)
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts || \
+            composer update --no-interaction --no-progress --prefer-dist --no-scripts
+          composer require --dev --no-interaction --no-progress --no-scripts \
+            "typo3/coding-standards:^0.8 || ^0.7 || ^0.6" \
+            "friendsofphp/php-cs-fixer:^3.0" \
+            "phpstan/phpstan:^1.12 || ^2.0" \
+            "saschaegerer/phpstan-typo3:^1.10 || ^2.0" || echo "::warning::a QA tool version was unavailable"
+
+      - name: Write QA configs
+        run: |
+          cat > .php-cs-fixer.ci.php <<'CSPHP'
+          <?php
+          $config = \TYPO3\CodingStandards\CsFixerConfig::create();
+          $config->getFinder()->in(__DIR__)->exclude(['vendor', '.Build', 'var']);
+          return $config;
+          CSPHP
+          cat > phpstan-ci.neon <<'NEON'
+          includes:
+              - vendor/saschaegerer/phpstan-typo3/extension.neon
+          parameters:
+              paths:
+                  - Classes
+              excludePaths:
+                  - vendor
+                  - .Build
+              treatPhpDocTypesAsCertain: false
+              reportUnmatchedIgnoredErrors: false
+          NEON
+
+      - name: TYPO3 Coding Standards (php-cs-fixer, dry-run — gate)
+        run: |
+          vendor/bin/php-cs-fixer fix --dry-run --diff --config=.php-cs-fixer.ci.php --no-interaction
+
+      - name: PHPStan (typo3-aware)
+        run: |
+          if [ -d Classes ]; then
+            vendor/bin/phpstan analyse -c phpstan-ci.neon --level "${{ inputs.phpstan-level }}" --no-progress --error-format=github
+          else
+            echo "no Classes/ dir — skipping phpstan"
+          fi

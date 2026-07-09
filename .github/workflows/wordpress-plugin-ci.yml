@@ -1,0 +1,18 @@
+name: PPL WordPress Plugin CI (reusable) — PLACEHOLDER (not wired)
+
+# TODO: intentionally empty for now — no WooCommerce plugin repos have been pushed to git yet.
+# When they exist, this will mirror the /var/www/wordpress/.qa harness the same reusable way:
+#   php -l + PHPCS (WordPress + WordPress-Extra / WPCS) + PHPStan (level 5 + php-stubs/woocommerce-stubs)
+#   + PHPMD + PHPCPD. No private auth needed (WP/WC core is public).
+
+on:
+  workflow_call: {}
+
+permissions:
+  contents: read
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "WordPress/WooCommerce plugin CI is not implemented yet (no plugin repos pushed)."

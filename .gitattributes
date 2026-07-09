@@ -1,0 +1,5 @@
+# Force LF everywhere so the workflow's inline bash heredocs stay valid on Linux runners.
+* text=auto eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
