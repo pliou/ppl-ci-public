@@ -45,6 +45,10 @@ jobs:
 
       - name: Install deps + QA tools (TYPO3 core is public — no auth)
         run: |
+          # TYPO3 ships composer plugins that must be explicitly allowed in CI
+          composer config --no-plugins allow-plugins.typo3/cms-composer-installers true
+          composer config --no-plugins allow-plugins.typo3/class-alias-loader true
+          composer config --no-plugins allow-plugins.php-http/discovery true
           composer install --no-interaction --no-progress --prefer-dist --no-scripts || \
             composer update --no-interaction --no-progress --prefer-dist --no-scripts
           composer require --dev --no-interaction --no-progress --no-scripts \
